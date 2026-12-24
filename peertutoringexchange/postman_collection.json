@@ -1,0 +1,65 @@
+{
+  "info": {
+    "name": "Peer Tutoring Exchange Lab 02",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create tutor profile",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tutorName\": \"Asha Rao\",\n  \"contactEmail\": \"asha@example.test\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"subjectTags\": \"java\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Search profiles by tag",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=JAVA"}
+    },
+    {
+      "name": "Create tutoring listing",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/api/listings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offerTitle\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"topicTags\": \"collections\",\n  \"tutorId\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Find listings by owner",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/1"}
+    },
+    {
+      "name": "Patch profile",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/api/profiles/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bio\": \"Updated beginner Java teaching\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Patch listing",
+      "request": {
+        "method": "PATCH",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{baseUrl}}/api/listings/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Beginner practice with lists and maps\"\n}"
+        }
+      }
+    }
+  ],
+  "variable": [{"key": "baseUrl", "value": "http://localhost:8080"}]
+}
