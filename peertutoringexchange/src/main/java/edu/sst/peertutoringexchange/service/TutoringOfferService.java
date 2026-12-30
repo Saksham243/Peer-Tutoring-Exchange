@@ -3,11 +3,17 @@ package edu.sst.peertutoringexchange.service;
 import edu.sst.peertutoringexchange.dto.*;
 import edu.sst.peertutoringexchange.entity.TutorProfile;
 import edu.sst.peertutoringexchange.entity.TutoringOffer;
+import edu.sst.peertutoringexchange.exception.InvalidRequestException;
+import edu.sst.peertutoringexchange.exception.TutorProfileNotFoundException;
+import edu.sst.peertutoringexchange.exception.TutoringOfferNotFoundException;
 import edu.sst.peertutoringexchange.repository.TutorProfileRepository;
 import edu.sst.peertutoringexchange.repository.TutoringOfferRepository;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -23,94 +29,137 @@ public class TutoringOfferService {
         this.tutorProfileRepository = tutorProfileRepository;
     }
 
+    @Transactional
     public TutoringOfferResponse create(TutoringOfferCreateRequest request) {
-        checkText(request.offerTitle(), "Offer title");
-        checkText(request.description(), "Description");
-        checkText(request.topicTags(), "Topic tags");
+        String title = validateText(request.offerTitle(), "offerTitle", 2, 100);
+        String description = validateText(request.description(), "description", 5, 1000);
+        List<String> tags = validateTags(request.topicTags());
         TutorProfile owner = findOwner(request.tutorId());
 
         TutoringOffer offer = new TutoringOffer();
-        offer.setOfferTitle(request.offerTitle().trim());
-        offer.setDescription(request.description().trim());
-        offer.setTopicTags(request.topicTags().trim());
+        offer.setOfferTitle(title);
+        offer.setDescription(description);
+        offer.setTopicTags(tags);
         offer.setOwner(owner);
         return toResponse(repository.save(offer));
     }
 
-    public List<TutoringOfferResponse> findAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+    @Transactional(readOnly = true)
+    public TutoringOfferPageResponse findAll(int page, int size) {
+        return toPage(repository.findAll(pageable(page, size)));
     }
 
+    @Transactional(readOnly = true)
     public TutoringOfferResponse findById(Long id) {
         return toResponse(findOffer(id));
     }
 
+    @Transactional
     public TutoringOfferResponse replace(Long id, TutoringOfferReplaceRequest request) {
-        checkText(request.offerTitle(), "Offer title");
-        checkText(request.description(), "Description");
-        checkText(request.topicTags(), "Topic tags");
+        String title = validateText(request.offerTitle(), "offerTitle", 2, 100);
+        String description = validateText(request.description(), "description", 5, 1000);
+        List<String> tags = validateTags(request.topicTags());
         TutoringOffer offer = findOffer(id);
         TutorProfile owner = findOwner(request.tutorId());
 
-        offer.setOfferTitle(request.offerTitle().trim());
-        offer.setDescription(request.description().trim());
-        offer.setTopicTags(request.topicTags().trim());
+        offer.setOfferTitle(title);
+        offer.setDescription(description);
+        offer.setTopicTags(tags);
         offer.setOwner(owner);
         return toResponse(repository.save(offer));
     }
 
+    @Transactional
     public TutoringOfferResponse patch(Long id, TutoringOfferPatchRequest request) {
-        TutoringOffer offer = findOffer(id);
+        String title = request.isOfferTitleSupplied()
+                ? validateText(request.offerTitle(), "offerTitle", 2, 100) : null;
+        String description = request.isDescriptionSupplied()
+                ? validateText(request.description(), "description", 5, 1000) : null;
+        List<String> tags = request.isTopicTagsSupplied() ? validateTags(request.topicTags()) : null;
+        if (request.isTutorIdSupplied()
+                && (request.tutorId() == null || request.tutorId() <= 0)) {
+            throw new InvalidRequestException("tutorId must be a positive integer");
+        }
 
-        if (request.offerTitle() != null) {
-            checkText(request.offerTitle(), "Offer title");
-            offer.setOfferTitle(request.offerTitle().trim());
+        TutoringOffer offer = findOffer(id);
+        TutorProfile owner = request.isTutorIdSupplied() ? findOwner(request.tutorId()) : null;
+        if (title != null) {
+            offer.setOfferTitle(title);
         }
-        if (request.description() != null) {
-            checkText(request.description(), "Description");
-            offer.setDescription(request.description().trim());
+        if (description != null) {
+            offer.setDescription(description);
         }
-        if (request.topicTags() != null) {
-            checkText(request.topicTags(), "Topic tags");
-            offer.setTopicTags(request.topicTags().trim());
+        if (request.isTopicTagsSupplied()) {
+            offer.setTopicTags(tags);
         }
-        if (request.tutorId() != null) {
-            offer.setOwner(findOwner(request.tutorId()));
+        if (owner != null) {
+            offer.setOwner(owner);
         }
         return toResponse(repository.save(offer));
     }
 
-    public List<TutoringOfferResponse> searchByTag(String tag) {
-        checkText(tag, "Tag");
-        return repository.findDistinctByTag(tag.trim()).stream().map(this::toResponse).toList();
+    @Transactional(readOnly = true)
+    public TutoringOfferPageResponse searchByTag(String tag, int page, int size) {
+        String validTag = validateText(tag, "tag", 1, 40);
+        return toPage(repository.findDistinctByTag(validTag, pageable(page, size)));
     }
 
-    public List<TutoringOfferResponse> findByOwnerId(Long ownerId) {
+    @Transactional(readOnly = true)
+    public TutoringOfferPageResponse findByOwnerId(Long ownerId, int page, int size) {
         findOwner(ownerId);
-        return repository.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+        return toPage(repository.findByOwner_Id(ownerId, pageable(page, size)));
+    }
+
+    private Pageable pageable(int page, int size) {
+        return PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
     }
 
     private TutoringOffer findOffer(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Tutoring offer not found: " + id));
+                .orElseThrow(() -> new TutoringOfferNotFoundException(
+                        "Tutoring offer not found: " + id));
     }
 
     private TutorProfile findOwner(Long ownerId) {
-        if (ownerId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Tutor id is required");
+        if (ownerId == null || ownerId <= 0) {
+            throw new InvalidRequestException("tutorId must be a positive integer");
         }
         return tutorProfileRepository.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Tutor profile not found: " + ownerId));
+                .orElseThrow(() -> new TutorProfileNotFoundException(
+                        "Tutor profile not found: " + ownerId));
     }
 
-    private void checkText(String value, String label) {
-        if (value == null || value.trim().isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, label + " is required");
+    private String validateText(String value, String field, int min, int max) {
+        if (value == null) {
+            throw new InvalidRequestException(field + " is required");
         }
+        String trimmed = value.trim();
+        if (trimmed.length() < min || trimmed.length() > max) {
+            throw new InvalidRequestException(
+                    field + " must contain between " + min + " and " + max + " characters after trimming");
+        }
+        return trimmed;
+    }
+
+    private List<String> validateTags(List<String> values) {
+        if (values == null) {
+            throw new InvalidRequestException("topicTags is required");
+        }
+        if (values.size() > 10) {
+            throw new InvalidRequestException("topicTags must contain at most 10 tags");
+        }
+        return values.stream().map(value -> validateText(value, "topicTags tag", 1, 40)).toList();
+    }
+
+    private TutoringOfferPageResponse toPage(Page<TutoringOffer> result) {
+        return new TutoringOfferPageResponse(
+                result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                result.getTotalElements() == 0 || result.isFirst(),
+                result.getTotalElements() == 0 || result.isLast());
     }
 
     private TutoringOfferResponse toResponse(TutoringOffer offer) {
@@ -118,7 +167,7 @@ public class TutoringOfferService {
                 offer.getId(),
                 offer.getOfferTitle(),
                 offer.getDescription(),
-                offer.getTopicTags(),
+                String.join(",", offer.getTopicTags()),
                 offer.getOwner().getId());
     }
 }

@@ -3,14 +3,16 @@ package edu.sst.peertutoringexchange.controller;
 import edu.sst.peertutoringexchange.dto.*;
 import edu.sst.peertutoringexchange.service.TutorProfileService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/profiles")
+@Validated
 public class TutorProfileController {
 
     private final TutorProfileService service;
@@ -26,30 +28,36 @@ public class TutorProfileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TutorProfileResponse>> findAll() {
-        return ResponseEntity.ok(service.findAll());
+    public ResponseEntity<TutorProfilePageResponse> findAll(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @jakarta.validation.constraints.Max(100) int size) {
+        return ResponseEntity.ok(service.findAll(page, size));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<TutorProfileResponse>> searchByTag(@RequestParam String tag) {
-        return ResponseEntity.ok(service.searchByTag(tag));
+    public ResponseEntity<TutorProfilePageResponse> searchByTag(
+            @RequestParam @NotBlank String tag,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @jakarta.validation.constraints.Max(100) int size) {
+        return ResponseEntity.ok(service.searchByTag(tag, page, size));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<TutorProfileResponse> findById(@PathVariable Long id) {
+    public ResponseEntity<TutorProfileResponse> findById(
+            @PathVariable @Min(1) Long id) {
         return ResponseEntity.ok(service.findById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<TutorProfileResponse> replace(
-            @PathVariable Long id,
+            @PathVariable @Min(1) Long id,
             @Valid @RequestBody TutorProfileReplaceRequest request) {
         return ResponseEntity.ok(service.replace(id, request));
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<TutorProfileResponse> patch(
-            @PathVariable Long id,
+            @PathVariable @Min(1) Long id,
             @Valid @RequestBody TutorProfilePatchRequest request) {
         return ResponseEntity.ok(service.patch(id, request));
     }

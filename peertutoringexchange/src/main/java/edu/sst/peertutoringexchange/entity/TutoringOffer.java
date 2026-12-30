@@ -1,6 +1,8 @@
 package edu.sst.peertutoringexchange.entity;
 
 import jakarta.persistence.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "tutoring_offers")
@@ -16,8 +18,10 @@ public class TutoringOffer {
     @Column(nullable = false)
     private String description;
 
-    @Column(nullable = false)
-    private String topicTags;
+    @ElementCollection
+    @CollectionTable(name = "tutoring_offer_tags", joinColumns = @JoinColumn(name = "offer_id"))
+    @Column(name = "tag", nullable = false)
+    private List<String> topicTags = new ArrayList<>();
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", nullable = false)
@@ -50,11 +54,11 @@ public class TutoringOffer {
         this.description = description;
     }
 
-    public String getTopicTags() {
+    public List<String> getTopicTags() {
         return topicTags;
     }
 
-    public void setTopicTags(String topicTags) {
+    public void setTopicTags(List<String> topicTags) {
         this.topicTags = topicTags;
     }
 

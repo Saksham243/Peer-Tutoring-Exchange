@@ -1,6 +1,8 @@
 package edu.sst.peertutoringexchange.entity;
 
 import jakarta.persistence.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "tutor_profiles")
@@ -19,8 +21,10 @@ public class TutorProfile {
     @Column(nullable = false)
     private String bio;
 
-    @Column(nullable = false)
-    private String subjectTags;
+    @ElementCollection
+    @CollectionTable(name = "tutor_profile_tags", joinColumns = @JoinColumn(name = "profile_id"))
+    @Column(name = "tag", nullable = false)
+    private List<String> subjectTags = new ArrayList<>();
 
     public TutorProfile() {
     }
@@ -57,11 +61,11 @@ public class TutorProfile {
         this.bio = bio;
     }
 
-    public String getSubjectTags() {
+    public List<String> getSubjectTags() {
         return subjectTags;
     }
 
-    public void setSubjectTags(String subjectTags) {
+    public void setSubjectTags(List<String> subjectTags) {
         this.subjectTags = subjectTags;
     }
 }

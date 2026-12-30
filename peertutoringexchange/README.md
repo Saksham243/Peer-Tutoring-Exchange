@@ -1,102 +1,83 @@
 # Peer Tutoring Exchange
 
-Lab 02 Spring Boot project for tutor profiles and tutoring offers.
+Spring Boot Lab 03 project for tutor profiles and tutoring offers.
 
-## Requirements
+## Run
 
-- Java 17
-- Maven Wrapper included in the project
-
-## Setup
+Requirements: Java 17.
 
 ```powershell
-cd "C:\Users\tarug\Peer Tutoring Exchange\peertutoringexchange"
 .\mvnw.cmd spring-boot:run
 ```
 
-The API runs at `http://localhost:8080`.
+The application uses a persistent H2 database at `./data/peer-tutoring-exchange`. Hibernate updates the schema automatically.
 
-## Database
+## Request rules
 
-The project uses H2 file storage:
-
-```text
-jdbc:h2:file:./data/peer-tutoring-exchange
-```
-
-Data is saved in the `data` directory and survives application restarts. Hibernate updates the schema automatically. The H2 settings are in `src/main/resources/application.properties`.
-
-## DTO decisions
-
-- Separate Create, Replace, Patch, and Response DTOs are used for both resources.
-- `PATCH` uses nullable fields. A supplied field is changed; an omitted field or an explicit JSON `null` is left unchanged. A blank or empty supplied string returns 400.
-- `PUT` replaces the full editable state and requires all fields.
-- Search matches one complete tag, case-insensitively. Tag search and owner listing contain no global pagination.
+- Profile names and offer titles: 2-100 nonblank characters after trimming.
+- Email: valid format, at most 254 characters.
+- Profile bio and offer description: 5-1000 nonblank characters after trimming.
+- `subjectTags` and `topicTags`: required arrays with 0-10 nonblank tags, each 1-40 characters after trimming.
+- Offer `tutorId`: positive ID of an existing profile.
+- PATCH only changes supplied fields. Explicit `null` for a supplied editable field is invalid; `[]` clears tags; `{}` changes nothing.
+- `page` defaults to 0; `size` defaults to 10 and must be 1-100. Results are ordered by generated ID ascending.
 
 ## Endpoints
 
-### Tutor profiles
+### Profiles
 
-| Method | Path | Status |
-|---|---|---|
-| POST | `/api/profiles` | 201 |
-| GET | `/api/profiles` | 200 |
-| GET | `/api/profiles/{id}` | 200 |
-| PUT | `/api/profiles/{id}` | 200 |
-| PATCH | `/api/profiles/{id}` | 200 |
-| GET | `/api/profiles/search?tag=java` | 200 |
+| Method | Path |
+|---|---|
+| POST | `/api/profiles` |
+| GET | `/api/profiles?page=0&size=10` |
+| GET | `/api/profiles/{id}` |
+| PUT | `/api/profiles/{id}` |
+| PATCH | `/api/profiles/{id}` |
+| GET | `/api/profiles/search?tag=java&page=0&size=10` |
 
-Create example:
+Profile create example:
 
 ```json
 {
   "tutorName": "Asha Rao",
   "contactEmail": "asha@example.test",
   "bio": "Teaches Java to beginners",
-  "subjectTags": "java"
+  "subjectTags": ["java"]
 }
 ```
 
-### Tutoring offers
+### Listings
 
-| Method | Path | Status |
-|---|---|---|
-| POST | `/api/listings` | 201 |
-| GET | `/api/listings` | 200 |
-| GET | `/api/listings/{id}` | 200 |
-| PUT | `/api/listings/{id}` | 200 |
-| PATCH | `/api/listings/{id}` | 200 |
-| GET | `/api/listings/search?tag=collections` | 200 |
-| GET | `/api/listings/by-owner/{ownerId}` | 200 |
+| Method | Path |
+|---|---|
+| POST | `/api/listings` |
+| GET | `/api/listings?page=0&size=10` |
+| GET | `/api/listings/{id}` |
+| PUT | `/api/listings/{id}` |
+| PATCH | `/api/listings/{id}` |
+| GET | `/api/listings/search?tag=collections&page=0&size=10` |
+| GET | `/api/listings/by-owner/{ownerId}?page=0&size=10` |
 
-Create example:
+Listing create example:
 
 ```json
 {
   "offerTitle": "Java collections practice",
   "description": "Beginner exercises on lists and maps",
-  "topicTags": "collections",
+  "topicTags": ["collections"],
   "tutorId": 1
 }
 ```
 
-## Verification checklist
+Collection responses include `content`, `page`, `size`, `totalElements`, `totalPages`, `first`, and `last`. Single-record responses retain the Lab 02 response fields.
 
-- Create Asha Rao and confirm 201.
-- Create the Java collections listing under tutor id 1 and confirm 201.
-- Search profiles with `tag=JAVA` and listings with `tag=COLLECTIONS`.
-- GET a profile and listing and confirm DTO fields are returned.
-- PUT and PATCH both resources.
-- PATCH one field and confirm the remaining fields are unchanged.
-- Explicit `null` in a PATCH preserves the existing field.
-- Search with no matches returns `[]`.
-- GET `/api/profiles/999` returns 404.
-- GET `/api/listings/by-owner/999` returns 404.
-- Create a second profile with `asha@example.test` and confirm 409.
-- Restart the application and confirm existing records remain in the H2 file database.
+## Error response
 
-## Tests
+Errors return JSON with `status`, `message`, `path`, and `errors`. Validation errors include field or parameter messages. The unexpected-error response uses the safe message `Internal server error`.
+
+## Verify
 
 ```powershell
 .\mvnw.cmd test
 ```
+
